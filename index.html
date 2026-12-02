@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Solar System Puzzle</title>
+<link rel="icon" href="WhBr-Rabbit-logo-golden-220609-v1.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alice&display=swap">
+<style>
+/* Solar System Puzzle
+   Plain HTML, CSS and JavaScript. No libraries. Works offline except the optional Alice font.
+   Test helpers (add to the page address):
+     #test    stops the automatic jump to next.html (the Continue button still works)
+     #almost  starts one move away from solving, handy for testing the win screen
+*/
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; background: #000; color: #ffa500;
+  font-family: 'Alice', Georgia, 'Times New Roman', serif; }
+body { min-height: 100vh; position: relative; overflow-x: hidden; }
+#stars { position: fixed; left: 0; top: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.star { position: absolute; border-radius: 50%; background: #ffe2a8; opacity: .4;
+  -webkit-animation: tw 3.4s ease-in-out infinite; animation: tw 3.4s ease-in-out infinite; }
+@-webkit-keyframes tw { 0%,100% { opacity: .12; } 50% { opacity: .8; } }
+@keyframes tw { 0%,100% { opacity: .12; } 50% { opacity: .8; } }
+@-webkit-keyframes pulse { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes pulse { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
+
+#app { position: relative; z-index: 1; max-width: 520px; margin: 0 auto; text-align: center;
+  padding: 10px 14px 28px; padding-left: max(14px, env(safe-area-inset-left));
+  padding-right: max(14px, env(safe-area-inset-right)); }
+#logoLink { display: inline-block; }
+#logo { width: 64px; height: auto; display: block; margin: 0 auto 2px; }
+h1 { margin: 4px 0 2px; font-size: 26px; font-weight: normal; letter-spacing: .5px; }
+.sub { margin: 0 0 8px; font-size: 16px; color: #e6a24a; }
+
+#hud { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; min-height: 28px; }
+#dots { display: flex; align-items: center; }
+.pdot { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid #ffa500; margin-right: 6px;
+  background: transparent; transition: background .25s, box-shadow .25s; }
+.pdot.on { background: #ffa500; box-shadow: 0 0 8px #ffa500; }
+#dotsLabel { font-size: 14px; margin-left: 4px; color: #e6a24a; }
+#moves { font-size: 15px; }
+
+#boardWrap { margin: 4px auto 0; }
+#board { display: block; margin: 0 auto; max-width: 100%; touch-action: manipulation; }
+.halo { opacity: 0; }
+.halo.on { -webkit-animation: pulse 1.2s ease-in-out infinite; animation: pulse 1.2s ease-in-out infinite; }
+.clickable { cursor: pointer; }
+
+#panel { min-height: 62px; margin: 6px auto 8px; padding: 8px 10px; font-size: 16px; line-height: 1.35;
+  border: 1px solid rgba(255,165,0,.35); border-radius: 12px; background: rgba(255,165,0,.06); }
+#panel b { color: #ffd98a; font-weight: normal; }
+.pos { color: #ffb347; }
+.neg { color: #6fd3ff; }
+
+#chooser { display: flex; flex-wrap: wrap; justify-content: center; margin: 0 -3px 8px; }
+.chip { font-family: inherit; font-size: 15px; color: #ffa500; background: transparent;
+  border: 1.5px solid rgba(255,165,0,.5); border-radius: 999px; min-height: 44px; padding: 6px 12px;
+  margin: 3px; cursor: pointer; touch-action: manipulation; display: inline-flex; align-items: center; }
+.chip.on { background: rgba(255,165,0,.22); border-color: #ffd98a; color: #ffd98a; }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 7px; border: 1px solid #000; }
+
+.row { display: flex; justify-content: center; margin: 0 -4px 8px; }
+.btn { font-family: inherit; font-size: 16px; color: #ffa500; background: rgba(255,165,0,.08);
+  border: 1.5px solid #ffa500; border-radius: 12px; min-height: 48px; padding: 8px 14px; margin: 0 4px;
+  cursor: pointer; touch-action: manipulation; display: inline-flex; align-items: center; justify-content: center; }
+.btn:active { background: rgba(255,165,0,.35); }
+.btn[disabled] { opacity: .35; cursor: default; }
+.btn.turn { -webkit-box-flex: 1; flex: 1 1 0; max-width: 220px; font-size: 18px; min-height: 56px; }
+.btn.turn svg { margin: 0 8px; }
+.btn.primary { background: #ffa500; color: #000; font-weight: bold; }
+.btn.small { font-size: 14px; min-height: 44px; padding: 6px 10px; }
+.btn.glow { box-shadow: 0 0 14px 2px #ffd98a; border-color: #ffd98a; }
+
+.overlay { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 20; display: none;
+  align-items: center; justify-content: center; background: rgba(0,0,0,.86); padding: 16px; }
+.overlay.show { display: flex; }
+.card { max-width: 400px; width: 100%; border: 1.5px solid #ffa500; border-radius: 18px; background: #0b0702;
+  padding: 20px 18px; text-align: center; box-shadow: 0 0 30px rgba(255,165,0,.25); max-height: 100%; overflow-y: auto; }
+.card h2 { margin: 0 0 10px; font-weight: normal; font-size: 24px; }
+.card p { margin: 8px 0; line-height: 1.4; font-size: 16px; }
+.card ol { text-align: left; padding-left: 22px; margin: 10px 0; line-height: 1.4; }
+.card li { margin-bottom: 8px; }
+.bigstars { font-size: 38px; letter-spacing: 6px; color: #ffd98a; margin: 4px 0; }
+.bigstars .off { color: #3a2a10; }
+.fact { color: #e6a24a; font-size: 15px; }
+#fade { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; opacity: 0; z-index: 50;
+  pointer-events: none; -webkit-transition: opacity 1.2s ease; transition: opacity 1.2s ease; }
+#fade.on { opacity: 1; pointer-events: auto; }
+@media (max-height: 560px) { #logo { width: 40px; } h1 { font-size: 21px; } .sub { display: none; } }
+</style>
+</head>
+<body>
+<div id="stars"></div>
+
+<div id="app">
+  <a id="logoLink" href="https://www.whitebranches.com/keyhole" target="_blank" rel="noopener">
+    <img id="logo" src="WhBr-Rabbit-logo-golden-220609-v1.png" alt="White Branches logo" onerror="this.parentNode.style.display='none'">
+  </a>
+  <h1>Solar System Puzzle</h1>
+  <p class="sub">Line up all six planets with the Sun.</p>
+
+  <div id="hud">
+    <div id="dots"></div>
+    <div id="moves">Moves 0</div>
+  </div>
+
+  <div id="boardWrap">
+    <svg id="board" viewBox="0 0 440 440" width="440" height="440" role="img"
+         aria-label="Sun at the center with six orbit rings. Mercury, Venus, Earth, Mars, Jupiter and Saturn sit on the rings."></svg>
+  </div>
+
+  <div id="panel" aria-live="polite"></div>
+  <div id="chooser"></div>
+
+  <div class="row">
+    <button id="ccw" class="btn turn" type="button" aria-label="Turn counter-clockwise">
+      <svg width="22" height="22" viewBox="0 0 24 24" style="-webkit-transform:scaleX(-1);transform:scaleX(-1)" aria-hidden="true">
+        <path d="M20 12a8 8 0 1 1-2.6-5.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <path d="M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>Counter
+    </button>
+    <button id="cw" class="btn turn primary" type="button" aria-label="Turn clockwise">
+      Clockwise<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M20 12a8 8 0 1 1-2.6-5.9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <path d="M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="row" style="flex-wrap:wrap;justify-content:center">
+    <button id="undo" class="btn small" type="button">Undo</button>
+    <button id="hint" class="btn small" type="button">Hint (3)</button>
+    <button id="restart" class="btn small" type="button">Restart</button>
+    <button id="sound" class="btn small" type="button">Sound: On</button>
+    <button id="help" class="btn small" type="button" aria-label="How to play">?</button>
+  </div>
+</div>
+
+<!-- How to play -->
+<div id="tutorial" class="overlay" role="dialog" aria-modal="true" aria-labelledby="tutTitle">
+  <div class="card">
+    <h2 id="tutTitle">How to play</h2>
+    <ol>
+      <li><b>Pick a planet.</b> Tap it, or tap its name below the board.</li>
+      <li><b>Read the tags.</b> They show who else moves when you turn it. Plus means clockwise. Minus means counter-clockwise. One step is one twelfth of a circle.</li>
+      <li><b>Line them up.</b> Get all six planets into one straight line out from the Sun.</li>
+    </ol>
+    <p class="fact">Think ahead. One move can fix a planet and knock another out of place.</p>
+    <button id="tutOk" class="btn primary" type="button" style="margin-top:6px">Let's go</button>
+  </div>
+</div>
+
+<!-- Win -->
+<div id="win" class="overlay" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+  <div class="card">
+    <h2 id="winTitle">The planets are aligned!</h2>
+    <div id="winStars" class="bigstars"></div>
+    <p id="winLine"></p>
+    <p class="fact">In 1543, Copernicus argued that the planets, Earth included, travel around the Sun. You just rebuilt his idea, ring by ring.</p>
+    <p id="winNext" class="fact"></p>
+    <div style="margin-top:10px">
+      <button id="winGo" class="btn primary" type="button">Continue</button>
+      <button id="winAgain" class="btn" type="button">Play again</button>
+    </div>
+  </div>
+</div>
+
+<audio id="successSound" src="success.mp3" preload="auto"></audio>
+<div id="fade"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- Level data ---------- */
+  var NS = 'http://www.w3.org/2000/svg';
+  var CX = 220, CY = 220, STEP = 30, STEPS = 12;
+  var NAMES  = ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn'];
+  var COLORS = ['#bdb7ab', '#f2d49b', '#4a9be0', '#e06444', '#e3ae74', '#ecd48e'];
+  var RADII  = [48, 76, 104, 132, 160, 188];
+  var SIZES  = [6, 8, 8.5, 6.5, 12, 9];
+
+  /* M[a][b] = steps ring b moves when ring a is turned one step clockwise. */
+  var M = [
+    [ 1, -1,  0,  0,  0,  0],
+    [ 1,  1,  2,  0,  0,  0],
+    [ 0, -1,  1,  1,  0,  0],
+    [ 0,  0,  2,  1, -1,  0],
+    [ 0,  0,  0, -1,  1,  1],
+    [ 0,  0,  0,  0,  2,  1]
+  ];
+
+  /* The one level. START was chosen by exhaustive search: the fewest possible moves is 12.
+     NEED0 is the net number of turns each ring needs for one best solution. */
+  var START = [2, 5, 6, 9, 0, 8];
+  var NEED0 = [2, 1, -1, -1, 2, -5];
+  var PAR = 12;
+  var THREE = PAR + 6, TWO = PAR * 2 + 6;
+
+  var HASH = window.location.hash || '';
+  var TEST = HASH.indexOf('test') > -1;
+  if (HASH.indexOf('almost') > -1) {
+    START = [0, 1, 11, 11, 0, 0];   /* one clockwise turn of Earth solves it */
+    NEED0 = [0, 0, 1, 0, 0, 0];
+    PAR = 1; THREE = 4; TWO = 8;
+  }
+
+  var reduceMotion = false;
+  try { reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e0) {}
+
+  /* ---------- State ---------- */
+  var pos, ang, tgt, from, need, history, moves, hintsLeft, selected;
+  var busy = false, won = false, leaving = false, soundOn = true;
+  var animStart = 0, animDur = 400;
+  var hintRing = -1, hintDir = 0;
+  var winTimer = null, restartTimer = null;
+  var chips = [], particles = [];
+
+  function $(id) { return document.getElementById(id); }
+  function mod(n) { return ((n % STEPS) + STEPS) % STEPS; }
+  function cls(el, name, on) {
+    var c = ' ' + (el.getAttribute('class') || el.className || '') + ' ';
+    var has = c.indexOf(' ' + name + ' ') > -1;
+    if (on && !has) c += name + ' ';
+    if (!on && has) c = c.split(' ' + name + ' ').join(' ');
+    c = c.replace(/^\s+|\s+$/g, '');
+    if (el.namespaceURI === NS) el.setAttribute('class', c); else el.className = c;
+  }
+  function mk(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag), k;
+    for (k in attrs) { if (attrs.hasOwnProperty(k)) e.setAttribute(k, attrs[k]); }
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+  function raf(fn) { return (window.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(fn); }
+
+  /* ---------- Starfield ---------- */
+  (function () {
+    var host = $('stars'), i, s, size;
+    for (i = 0; i < 46; i++) {
+      s = document.createElement('div');
+      size = 1 + Math.random() * 2;
+      s.className = 'star';
+      s.style.width = size + 'px'; s.style.height = size + 'px';
+      s.style.left = (Math.random() * 100) + '%'; s.style.top = (Math.random() * 100) + '%';
+      s.style.animationDelay = (Math.random() * 3.4) + 's';
+      s.style.webkitAnimationDelay = (Math.random() * 3.4) + 's';
+      host.appendChild(s);
+    }
+  })();
+
+  /* ---------- Build the board ---------- */
+  var svg = $('board');
+  var gRings = mk('g', {}, svg), gSun = mk('g', {}, svg), gLines = mk('g', {}, svg),
+      gPlanets = mk('g', {}, svg), gBadges = mk('g', {}, svg), gFx = mk('g', {}, svg);
+
+  var ringEl = [], hitEl = [], planetEl = [], haloEl = [], moonEl, i;
+
+  for (i = 0; i < 6; i++) {
+    ringEl[i] = mk('circle', { cx: CX, cy: CY, r: RADII[i], fill: 'none', stroke: 'rgba(255,165,0,.55)', 'stroke-width': 1.2 }, gRings);
+    hitEl[i] = mk('circle', { cx: CX, cy: CY, r: RADII[i], fill: 'none', stroke: 'rgba(0,0,0,0)', 'stroke-width': 24, 'pointer-events': 'stroke', 'class': 'clickable' }, gRings);
+    (function (n) { hitEl[n].addEventListener('click', function () { select(n); }); })(i);
+  }
+
+  /* Sun */
+  var sunGlow = mk('circle', { cx: CX, cy: CY, r: 30, fill: '#ffa500', opacity: .14 }, gSun);
+  cls(sunGlow, 'halo', false);
+  mk('circle', { cx: CX, cy: CY, r: 22, fill: '#ffa500', opacity: .22 }, gSun);
+  mk('circle', { cx: CX, cy: CY, r: 15, fill: '#ffb52e', stroke: '#ffe2a8', 'stroke-width': 1.5 }, gSun);
+  (function () {
+    var k, a, c, s;
+    for (k = 0; k < 12; k++) {
+      a = k * Math.PI / 6; c = Math.cos(a); s = Math.sin(a);
+      mk('line', { x1: CX + 19 * c, y1: CY + 19 * s, x2: CX + 25 * c, y2: CY + 25 * s, stroke: '#ffb52e', 'stroke-width': 1.5, 'stroke-linecap': 'round' }, gSun);
+    }
+  })();
+
+  /* Guide line (faint) and win ray (bright) */
+  var guide = mk('line', { x1: CX, y1: CY, x2: CX, y2: CY, stroke: '#ffd98a', 'stroke-width': 1.5, 'stroke-dasharray': '3 5', opacity: 0 }, gLines);
+  var ray = mk('line', { x1: CX, y1: CY, x2: CX, y2: CY, stroke: '#ffe2a8', 'stroke-width': 3, 'stroke-linecap': 'round', opacity: 0 }, gLines);
+
+  /* Planets */
+  for (i = 0; i < 6; i++) {
+    planetEl[i] = mk('g', { 'class': 'clickable' }, gPlanets);
+    haloEl[i] = mk('circle', { cx: 0, cy: 0, r: SIZES[i] + 8, fill: 'none', stroke: '#ffd98a', 'stroke-width': 2, 'class': 'halo' }, planetEl[i]);
+    mk('circle', { cx: 0, cy: 0, r: SIZES[i], fill: COLORS[i], stroke: '#000', 'stroke-width': 1 }, planetEl[i]);
+    if (i === 4) {  /* Jupiter bands */
+      mk('line', { x1: -10, y1: -4, x2: 10, y2: -4, stroke: '#a8743c', 'stroke-width': 1.4 }, planetEl[i]);
+      mk('line', { x1: -11, y1: 1, x2: 11, y2: 1, stroke: '#a8743c', 'stroke-width': 1.4 }, planetEl[i]);
+      mk('line', { x1: -9, y1: 6, x2: 9, y2: 6, stroke: '#a8743c', 'stroke-width': 1.4 }, planetEl[i]);
+    }
+    if (i === 5) {  /* Saturn ring */
+      mk('ellipse', { cx: 0, cy: 0, rx: 16, ry: 4.5, fill: 'none', stroke: '#fff1c2', 'stroke-width': 1.6, transform: 'rotate(-20)' }, planetEl[i]);
+    }
+    if (i === 2) {  /* Earth and its Moon */
+      mk('path', { d: 'M-4 -3 Q-1 -6 2 -3 Q0 0 -3 1 Z', fill: '#58b36a' }, planetEl[i]);
+      moonEl = mk('circle', { cx: 12, cy: 0, r: 2.4, fill: '#d8d8d8', stroke: '#000', 'stroke-width': .6 }, planetEl[i]);
+    }
+    mk('circle', { cx: 0, cy: 0, r: 17, fill: '#000', 'fill-opacity': 0, 'class': 'clickable' }, planetEl[i]);
+    (function (n) { planetEl[n].addEventListener('click', function () { select(n); }); })(i);
+  }
+
+  function xyFor(ring, angleDeg, extra) {
+    var a = (angleDeg - 90) * Math.PI / 180, r = RADII[ring] + (extra || 0);
+    return { x: CX + r * Math.cos(a), y: CY + r * Math.sin(a) };
+  }
+  function place(n) {
+    var p = xyFor(n, ang[n]);
+    planetEl[n].setAttribute('transform', 'translate(' + p.x.toFixed(2) + ',' + p.y.toFixed(2) + ')');
+  }
+  function placeAll() { var k; for (k = 0; k < 6; k++) place(k); }
+
+  /* ---------- Chooser buttons ---------- */
+  var chipEl = [];
+  for (i = 0; i < 6; i++) {
+    (function (n) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip';
+      b.innerHTML = '<span class="dot" style="background:' + COLORS[n] + '"></span>' + NAMES[n];
+      b.addEventListener('click', function () { select(n); });
+      $('chooser').appendChild(b);
+      chipEl[n] = b;
+    })(i);
+  }
+
+  /* Alignment dots */
+  var dotEl = [];
+  for (i = 0; i < 6; i++) {
+    var d = document.createElement('span'); d.className = 'pdot'; $('dots').appendChild(d); dotEl[i] = d;
+  }
+  var dotsLabel = document.createElement('span'); dotsLabel.id = 'dotsLabel'; $('dots').appendChild(dotsLabel);
+
+  /* ---------- Sound ---------- */
+  var actx = null, unlocked = false, snd = $('successSound');
+  function blip(freq) {
+    if (!soundOn) return;
+    try {
+      if (!actx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; actx = new AC(); }
+      if (actx.state === 'suspended' && actx.resume) actx.resume();
+      var o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+      o.type = 'sine'; o.frequency.value = freq; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.07, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+      o.start(t); o.stop(t + 0.3);
+    } catch (e1) {}
+  }
+  function unlockAudio() {
+    if (unlocked) return; unlocked = true;
+    try {
+      snd.muted = true;
+      var p = snd.play();
+      if (p && p.then) { p.then(function () { snd.pause(); snd.currentTime = 0; snd.muted = false; })['catch'](function () { snd.muted = false; }); }
+      else { snd.pause(); snd.muted = false; }
+    } catch (e2) {}
+  }
+  document.addEventListener('click', unlockAudio, false);
+  document.addEventListener('touchstart', unlockAudio, false);
+
+  /* ---------- Selection and previews ---------- */
+  function sgn(n) { return n > 0 ? '+' + n : '' + n; }
+
+  function describe() {
+    var panel = $('panel'), j, parts = [], d;
+    if (hintRing > -1) {
+      panel.innerHTML = 'Hint: turn <b>' + NAMES[hintRing] + '</b> ' + (hintDir > 0 ? 'clockwise' : 'counter-clockwise') + '.';
+      return;
+    }
+    if (selected < 0) {
+      panel.innerHTML = 'Tap a planet to begin. Its tags will show who moves with it.';
+      return;
+    }
+    for (j = 0; j < 6; j++) {
+      d = M[selected][j];
+      if (d !== 0) parts.push('<span class="' + (d > 0 ? 'pos' : 'neg') + '">' + NAMES[j] + ' ' + sgn(d) + '</span>');
+    }
+    panel.innerHTML = '<b>' + NAMES[selected] + '</b> selected. Turning it clockwise moves: ' + parts.join(', ') +
+      '.<br><span style="font-size:14px;color:#e6a24a">Counter-clockwise flips every sign.</span>';
+  }
+
+  function refreshSelection() {
+    var k, j, d, p, g, r, t;
+    clear(gBadges);
+    for (k = 0; k < 6; k++) {
+      ringEl[k].setAttribute('stroke', 'rgba(255,165,0,.55)');
+      ringEl[k].setAttribute('stroke-width', 1.2);
+      ringEl[k].setAttribute('stroke-dasharray', '');
+      cls(haloEl[k], 'on', false);
+      cls(chipEl[k], 'on', selected === k);
+    }
+    if (selected > -1) {
+      for (j = 0; j < 6; j++) {
+        d = M[selected][j];
+        if (d === 0) continue;
+        if (j === selected) {
+          ringEl[j].setAttribute('stroke', '#ffd98a');
+          ringEl[j].setAttribute('stroke-width', 2.6);
+        } else {
+          ringEl[j].setAttribute('stroke', d > 0 ? '#ffb347' : '#6fd3ff');
+          ringEl[j].setAttribute('stroke-width', 2);
+          ringEl[j].setAttribute('stroke-dasharray', '5 5');
+        }
+        p = xyFor(j, 40);
+        g = mk('g', { transform: 'translate(' + p.x.toFixed(1) + ',' + p.y.toFixed(1) + ')', 'pointer-events': 'none' }, gBadges);
+        mk('rect', { x: -15, y: -9, width: 30, height: 18, rx: 9, fill: d > 0 ? '#ffb347' : '#6fd3ff', stroke: '#000', 'stroke-width': 1 }, g);
+        t = mk('text', { x: 0, y: 4.5, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 'bold', fill: '#000', 'font-family': 'Georgia, serif' }, g);
+        t.textContent = sgn(d);
+      }
+      cls(haloEl[selected], 'on', true);
+    }
+    $('cw').disabled = selected < 0 || won;
+    $('ccw').disabled = selected < 0 || won;
+    describe();
+  }
+
+  function select(n) {
+    if (won) return;
+    if (hintRing > -1 && n !== hintRing) clearHint();
+    selected = n;
+    refreshSelection();
+    blip(260 + n * 40);
+  }
+
+  /* ---------- HUD ---------- */
+  function setLine(el, ring, angleDeg, len) {
+    var a = (angleDeg - 90) * Math.PI / 180;
+    el.setAttribute('x2', (CX + len * Math.cos(a)).toFixed(1));
+    el.setAttribute('y2', (CY + len * Math.sin(a)).toFixed(1));
+  }
+  function updateHud() {
+    var counts = {}, k, best = 0, bestPos = 0, far = 0;
+    for (k = 0; k < 6; k++) { counts[pos[k]] = (counts[pos[k]] || 0) + 1; }
+    for (k in counts) { if (counts.hasOwnProperty(k) && counts[k] > best) { best = counts[k]; bestPos = parseInt(k, 10); } }
+    for (k = 0; k < 6; k++) { cls(dotEl[k], 'on', k < best); }
+    dotsLabel.textContent = best + ' of 6';
+    $('moves').textContent = 'Moves ' + moves + '  (best ' + PAR + ')';
+    $('undo').disabled = history.length === 0 || busy || won;
+    $('hint').textContent = 'Hint (' + hintsLeft + ')';
+    $('hint').disabled = hintsLeft < 1 || won;
+    if (best >= 2 && !won) {
+      for (k = 0; k < 6; k++) { if (pos[k] === bestPos && RADII[k] > far) far = RADII[k]; }
+      setLine(guide, 0, bestPos * STEP, far);
+      guide.setAttribute('opacity', 0.5);
+    } else {
+      guide.setAttribute('opacity', 0);
+    }
+  }
+
+  /* ---------- Hints ---------- */
+  function clearHint() {
+    hintRing = -1; hintDir = 0;
+    cls($('cw'), 'glow', false); cls($('ccw'), 'glow', false);
+  }
+  function giveHint() {
+    if (busy || won || hintsLeft < 1) return;
+    var k, n, best = -1, bestAbs = 0;
+    for (k = 0; k < 6; k++) {
+      n = ((need[k] % STEPS) + STEPS) % STEPS; if (n > 6) n -= STEPS;
+      if (Math.abs(n) > bestAbs) { bestAbs = Math.abs(n); best = k; hintDir = n > 0 ? 1 : -1; }
+    }
+    if (best < 0) return;
+    hintsLeft--;
+    hintRing = best;
+    selected = best;
+    refreshSelection();
+    cls($('cw'), 'glow', hintDir > 0); cls($('ccw'), 'glow', hintDir < 0);
+    updateHud();
+  }
+
+  /* ---------- Moves ---------- */
+  function spawnChip(ring, text, positive) {
+    var p = xyFor(ring, tgt[ring], 14);
+    var t = mk('text', { x: p.x.toFixed(1), y: p.y.toFixed(1), 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 'bold',
+      fill: positive ? '#ffb347' : '#6fd3ff', stroke: '#000', 'stroke-width': 3, 'paint-order': 'stroke', 'font-family': 'Georgia, serif', 'pointer-events': 'none' }, gFx);
+    t.textContent = text;
+    chips.push({ el: t, t0: Date.now(), y: p.y });
+  }
+
+  function doMove(r, dir, isUndo) {
+    var j, d, maxAbs = 0;
+    if (busy || won || r < 0) return;
+    clearHint();
+    from = ang.slice();
+    for (j = 0; j < 6; j++) {
+      d = dir * M[r][j];
+      if (d !== 0) {
+        pos[j] = mod(pos[j] + d);
+        tgt[j] = from[j] + d * STEP;
+        if (Math.abs(d) > maxAbs) maxAbs = Math.abs(d);
+        spawnChip(j, sgn(d), d > 0);
+      } else { tgt[j] = from[j]; }
+    }
+    need[r] -= dir;
+    if (isUndo) { moves--; } else { history.push([r, dir]); moves++; }
+    guide.setAttribute('opacity', 0);
+    blip(isUndo ? 220 : 330 + r * 55);
+    animStart = Date.now();
+    animDur = reduceMotion ? 120 : 300 + 140 * maxAbs;
+    busy = true;
+    updateHud();
+    describe();
+  }
+
+  function undo() {
+    if (busy || won || !history.length) return;
+    var last = history.pop();
+    doMove(last[0], -last[1], true);
+  }
+
+  function afterMove() {
+    var k, same = true;
+    for (k = 1; k < 6; k++) { if (pos[k] !== pos[0]) same = false; }
+    updateHud();
+    if (same) win();
+  }
+
+  /* ---------- Win ---------- */
+  function spawnParticles() {
+    var k, a, sp, c, e;
+    if (reduceMotion) return;
+    for (k = 0; k < 40; k++) {
+      a = Math.random() * Math.PI * 2; sp = 70 + Math.random() * 150;
+      c = (k % 3 === 0) ? '#ffffff' : (k % 3 === 1 ? '#ffd98a' : '#ffa500');
+      e = mk('circle', { cx: CX, cy: CY, r: 1.5 + Math.random() * 2.2, fill: c, 'pointer-events': 'none' }, gFx);
+      particles.push({ el: e, x: CX, y: CY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, t0: Date.now(), life: 1400 + Math.random() * 800 });
+    }
+  }
+
+  function win() {
+    var k, stars, line;
+    won = true; clearHint();
+    for (k = 0; k < 6; k++) { cls(haloEl[k], 'on', true); }
+    ray.setAttribute('opacity', 0.95);
+    setLine(ray, 0, pos[0] * STEP, 205);
+    guide.setAttribute('opacity', 0);
+    $('cw').disabled = true; $('ccw').disabled = true; $('undo').disabled = true; $('hint').disabled = true;
+    refreshWinPanel();
+    spawnParticles();
+    if (soundOn) {
+      try { snd.muted = false; snd.currentTime = 0; var p = snd.play(); if (p && p['catch']) p['catch'](function () {}); } catch (e3) {}
+    }
+    stars = moves <= THREE ? 3 : (moves <= TWO ? 2 : 1);
+    line = stars === 3 ? 'Brilliant planning!' : (stars === 2 ? 'Well done!' : 'You did it! Try again for more stars?');
+    $('winStars').innerHTML = (stars >= 1 ? '&#9733;' : '<span class="off">&#9733;</span>') +
+                              (stars >= 2 ? '&#9733;' : '<span class="off">&#9733;</span>') +
+                              (stars >= 3 ? '&#9733;' : '<span class="off">&#9733;</span>');
+    $('winLine').innerHTML = line + '<br>You used <b>' + moves + '</b> moves. The best possible is ' + PAR + '.';
+    $('winNext').textContent = TEST ? 'Test mode: staying on this page.' : 'The next page opens in a moment.';
+    setTimeout(function () {
+      cls($('win'), 'show', true);
+      if (!TEST) { winTimer = setTimeout(goNext, 7000); }
+    }, reduceMotion ? 300 : 1500);
+  }
+  function refreshWinPanel() { $('panel').innerHTML = '<b>All six planets are in a line with the Sun.</b>'; }
+
+  function goNext() {
+    if (leaving) return;
+    leaving = true;
+    if (winTimer) clearTimeout(winTimer);
+    cls($('fade'), 'on', true);
+    setTimeout(function () { window.location.href = 'next.html'; }, reduceMotion ? 100 : 1300);
+  }
+
+  /* ---------- Reset ---------- */
+  function resetLevel() {
+    var k;
+    if (winTimer) { clearTimeout(winTimer); winTimer = null; }
+    pos = START.slice(); need = NEED0.slice(); history = []; moves = 0; hintsLeft = 3; selected = -1;
+    ang = []; tgt = []; from = [];
+    for (k = 0; k < 6; k++) { ang[k] = pos[k] * STEP; tgt[k] = ang[k]; from[k] = ang[k]; }
+    busy = false; won = false; hintRing = -1; hintDir = 0;
+    ray.setAttribute('opacity', 0);
+    cls($('win'), 'show', false);
+    cls($('cw'), 'glow', false); cls($('ccw'), 'glow', false);
+    while (chips.length) { gFx.removeChild(chips.pop().el); }
+    while (particles.length) { gFx.removeChild(particles.pop().el); }
+    placeAll();
+    refreshSelection();
+    updateHud();
+  }
+
+  /* ---------- Animation loop ---------- */
+  var lastT = Date.now();
+  function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function tick() {
+    var now = Date.now(), dt = (now - lastT) / 1000, k, t, e, c, age, pt;
+    lastT = now;
+    if (busy) {
+      t = (now - animStart) / animDur; if (t > 1) t = 1;
+      e = ease(t);
+      for (k = 0; k < 6; k++) { ang[k] = from[k] + (tgt[k] - from[k]) * e; place(k); }
+      if (t >= 1) {
+        for (k = 0; k < 6; k++) { ang[k] = tgt[k]; }
+        placeAll(); busy = false; afterMove();
+      }
+    }
+    if (moonEl) {
+      moonEl.setAttribute('cx', (12 * Math.cos(now / 700)).toFixed(2));
+      moonEl.setAttribute('cy', (12 * Math.sin(now / 700)).toFixed(2));
+    }
+    for (k = chips.length - 1; k >= 0; k--) {
+      c = chips[k]; age = (now - c.t0) / 1100;
+      if (age >= 1) { gFx.removeChild(c.el); chips.splice(k, 1); }
+      else { c.el.setAttribute('y', (c.y - age * 20).toFixed(1)); c.el.setAttribute('opacity', (1 - age).toFixed(2)); }
+    }
+    for (k = particles.length - 1; k >= 0; k--) {
+      pt = particles[k]; age = (now - pt.t0) / pt.life;
+      if (age >= 1) { gFx.removeChild(pt.el); particles.splice(k, 1); }
+      else {
+        pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+        pt.el.setAttribute('cx', pt.x.toFixed(1)); pt.el.setAttribute('cy', pt.y.toFixed(1));
+        pt.el.setAttribute('opacity', (1 - age).toFixed(2));
+      }
+    }
+    raf(tick);
+  }
+
+  /* ---------- Controls ---------- */
+  $('cw').addEventListener('click', function () { doMove(selected, 1, false); });
+  $('ccw').addEventListener('click', function () { doMove(selected, -1, false); });
+  $('undo').addEventListener('click', undo);
+  $('hint').addEventListener('click', giveHint);
+  $('restart').addEventListener('click', function () {
+    var b = $('restart');
+    if (moves === 0 && !won) { return; }
+    if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; b.textContent = 'Restart'; resetLevel(); return; }
+    b.textContent = 'Tap again';
+    restartTimer = setTimeout(function () { b.textContent = 'Restart'; restartTimer = null; }, 2500);
+  });
+  $('sound').addEventListener('click', function () {
+    soundOn = !soundOn; $('sound').textContent = 'Sound: ' + (soundOn ? 'On' : 'Off');
+    if (!soundOn) { try { snd.pause(); } catch (e4) {} }
+  });
+  $('help').addEventListener('click', function () { cls($('tutorial'), 'show', true); });
+  $('tutOk').addEventListener('click', function () {
+    cls($('tutorial'), 'show', false);
+    try { localStorage.setItem('sp_seen', '1'); } catch (e5) {}
+  });
+  $('winGo').addEventListener('click', goNext);
+  $('winAgain').addEventListener('click', function () { resetLevel(); });
+
+  document.addEventListener('keydown', function (ev) {
+    var key = ev.key || '', n;
+    if (key === 'ArrowRight') { doMove(selected, 1, false); ev.preventDefault(); }
+    else if (key === 'ArrowLeft') { doMove(selected, -1, false); ev.preventDefault(); }
+    else if (key === 'ArrowUp') { select(selected < 0 ? 0 : Math.min(5, selected + 1)); ev.preventDefault(); }
+    else if (key === 'ArrowDown') { select(selected < 0 ? 0 : Math.max(0, selected - 1)); ev.preventDefault(); }
+    else if (key >= '1' && key <= '6') { n = parseInt(key, 10) - 1; select(n); }
+    else if (key === 'u' || key === 'U') { undo(); }
+    else if (key === 'h' || key === 'H') { giveHint(); }
+  });
+
+  /* ---------- Sizing ---------- */
+  function sizeBoard() {
+    var w = $('boardWrap').clientWidth || 360, h = window.innerHeight || 700;
+    var s = Math.max(250, Math.min(w, h * 0.56, 480));
+    svg.style.width = s + 'px'; svg.style.height = s + 'px';
+  }
+  window.addEventListener('resize', sizeBoard);
+  window.addEventListener('orientationchange', function () { setTimeout(sizeBoard, 200); });
+
+  /* ---------- Go ---------- */
+  resetLevel();
+  sizeBoard();
+  raf(tick);
+  var seen = false;
+  try { seen = localStorage.getItem('sp_seen') === '1'; } catch (e6) {}
+  if (!seen) { cls($('tutorial'), 'show', true); }
+})();
+</script>
+</body>
+</html>

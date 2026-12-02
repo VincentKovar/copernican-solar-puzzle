@@ -64,8 +64,7 @@ The starting position was chosen by searching every reachable board state (about
 | --- | --- |
 | `index.html` | The whole game: HTML, CSS and JavaScript in one file |
 | `next.html` | Where the player goes after winning. This one is a placeholder, so replace it with your own page |
-| `success.mp3` | Played on a win. Not included, add your own (the game works silently without it) |
-| `WhBr-Rabbit-logo-golden-220609-v1.png` | Logo and favicon. Not included, add your own (the game hides the logo if it is missing) |
+| `success.mp3` | Played on a win (see Credits). The game works silently if the file is missing |
 | `docs/` | Screenshots used in this README |
 
 ## Run it locally
@@ -92,3 +91,5 @@ Written in plain ES5 with SVG, so it should work on iOS 9 and later, Android 5 a
 ## Credits
 
 Built with Claude. The idea of the Sun-centered system comes from Nicolaus Copernicus, who published it in 1543.
+
+Success sound: "Level up success sound effect (game achievement, winning notification)" by Alexander, from [Orange Free Sounds](https://orangefreesounds.com/level-up-success-sound-effect-game-achievement-winning-notification/), licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). This license allows non-commercial use only, so replace the sound if you ever sell or monetize the game.
